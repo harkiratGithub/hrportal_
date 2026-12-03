@@ -1,0 +1,153 @@
+<div class="page-head">
+  <div>
+    <h1>My leaves</h1>
+    <p class="muted">Balances are for the current calendar year and count working days only.</p>
+  </div>
+  <button type="button" class="btn" (click)="openApply()">+ Apply for leave</button>
+</div>
+
+<section class="balance-cards">
+  @for (b of balances(); track b.type) {
+    <div class="card balance-card">
+      <div class="balance-top"><app-badge [value]="b.type" /></div>
+      @if (b.type === 'Unpaid') {
+        <div class="balance-big">{{ b.used }}</div>
+        <div class="muted small">unpaid day(s) taken @if (b.pending) { · {{ b.pending }} pending }</div>
+      } @else {
+        <div class="balance-big text-{{ balanceTone(b) }}">{{ b.remaining }}<span class="muted small"> / {{ b.quota }}</span></div>
+        <div class="meter"><span class="meter-fill tone-bg--{{ balanceTone(b) }}" [style.width.%]="b.quota ? (b.remaining / b.quota) * 100 : 0"></span></div>
+        <div class="muted small">{{ b.used }} used @if (b.pending) { · <span class="text-amber">{{ b.pending }} pending</span> }</div>
+      }
+    </div>
+  }
+</section>
+
+<form class="filters card" [formGroup]="filterForm" (ngSubmit)="$event.preventDefault()" novalidate>
+  <div class="field">
+    <label for="ml-when">Show</label>
+    <select id="ml-when" formControlName="when">
+      <option value="">All leave</option>
+      <option value="upcoming">Upcoming & ongoing</option>
+      <option value="past">Past</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="ml-status">Status</label>
+    <select id="ml-status" formControlName="status">
+      <option value="">All</option>
+      @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="ml-type">Type</label>
+    <select id="ml-type" formControlName="type">
+      <option value="">All</option>
+      @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+    </select>
+  </div>
+</form>
+
+<div class="card table-card" [class.is-loading]="list.loading()">
+  @if (list.error(); as e) { <div class="alert alert--error">{{ e }}</div> }
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th appSort="type" [state]="list">Type</th>
+          <th appSort="startDate" [state]="list">From</th>
+          <th appSort="endDate" [state]="list">To</th>
+          <th appSort="days" [state]="list" class="num">Days</th>
+          <th>Reason</th>
+          <th appSort="appliedOn" [state]="list">Applied</th>
+          <th appSort="status" [state]="list">Status</th>
+          <th class="actions-col"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of list.items(); track l.id) {
+          <tr class="row-status row-status--{{ l.status }}" [class.row--upcoming]="l.endDate >= today && l.status !== 'Rejected' && l.status !== 'Cancelled'">
+            <td><app-badge [value]="l.type" /></td>
+            <td>{{ l.startDate | date: 'EEE d MMM y' }}</td>
+            <td>{{ l.endDate | date: 'EEE d MMM y' }}</td>
+            <td class="num">{{ l.days }}</td>
+            <td class="reason">
+              {{ l.reason }}
+              @if (l.reviewComment && l.status !== 'Approved') { <div class="muted small">HR: “{{ l.reviewComment }}”</div> }
+            </td>
+            <td>{{ l.appliedOnUtc | date: 'd MMM y' }}</td>
+            <td><app-badge [value]="l.status" /></td>
+            <td class="actions-col">
+              @if (l.status === 'Pending') {
+                <button type="button" class="btn btn--ghost btn--xs btn--danger-text" (click)="cancel(l)">Cancel</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          @if (!list.loading()) { <tr><td colspan="8" class="empty">No leave requests yet.</td></tr> }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination [page]="list.page()" [pageSize]="list.pageSize()" [total]="list.total()"
+                  (pageChange)="list.page.set($event)" (pageSizeChange)="list.setPageSize($event)" />
+</div>
+
+@if (applying()) {
+  <app-modal title="Apply for leave" (closed)="applying.set(false)">
+    <form [formGroup]="applyForm" (ngSubmit)="submitApply()" novalidate>
+      @if (applyError(); as e) { <div class="alert alert--error" role="alert">{{ e }}</div> }
+
+      <div class="field">
+        <label for="type">Leave type <span class="req">*</span></label>
+        <select id="type" formControlName="type" [class.invalid]="applyForm.controls.type.invalid && applyForm.controls.type.touched">
+          <option value="" disabled>Select…</option>
+          @for (b of balances(); track b.type) {
+            <option [value]="b.type">{{ b.type }}{{ b.type === 'Unpaid' ? '' : ' — ' + (b.remaining - b.pending) + ' day(s) available' }}</option>
+          }
+        </select>
+        <app-field-error [control]="applyForm.controls.type" label="Leave type" />
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="start">Start date <span class="req">*</span></label>
+          <input id="start" type="date" formControlName="startDate" [min]="today" [max]="maxDate"
+                 [class.invalid]="applyForm.controls.startDate.invalid && applyForm.controls.startDate.touched" />
+          <app-field-error [control]="applyForm.controls.startDate" label="Start date" />
+        </div>
+        <div class="field">
+          <label for="end">End date <span class="req">*</span></label>
+          <input id="end" type="date" formControlName="endDate" [min]="applyForm.controls.startDate.value || today" [max]="maxDate"
+                 [class.invalid]="applyForm.controls.endDate.invalid && applyForm.controls.endDate.touched" />
+          <app-field-error [control]="applyForm.controls.endDate" label="End date" />
+        </div>
+      </div>
+
+      @if (requestedDays() > 0 || onlyWeekend()) {
+        <div class="alert" [class.alert--info]="!overBalance() && !onlyWeekend()" [class.alert--error]="overBalance() || onlyWeekend()">
+          @if (onlyWeekend()) { The selected range contains only weekend days. }
+          @else {
+            <b>{{ requestedDays() }}</b> working day(s) requested
+            @if (available() !== null) { · {{ available() }} available }
+            @if (overBalance()) { — not enough balance. }
+          }
+        </div>
+      }
+
+      <div class="field">
+        <label for="reason">Reason <span class="req">*</span></label>
+        <textarea id="reason" rows="3" formControlName="reason" placeholder="At least 10 characters"
+                  [class.invalid]="applyForm.controls.reason.invalid && applyForm.controls.reason.touched"></textarea>
+        <div class="field-hint">{{ applyForm.controls.reason.value.length }}/500</div>
+        <app-field-error [control]="applyForm.controls.reason" label="Reason" />
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn--ghost" (click)="applying.set(false)">Cancel</button>
+        <button type="submit" class="btn" [disabled]="saving()">
+          @if (saving()) { <span class="spinner"></span> Submitting… } @else { Submit request }
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}

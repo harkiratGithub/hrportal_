@@ -1,0 +1,122 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  @if (error(); as e) { <div class="alert alert--error" role="alert">{{ e }}</div> }
+
+  <fieldset class="form-section">
+    <legend>Personal details</legend>
+    <div class="form-grid">
+      <div class="field">
+        <label for="firstName">First name <span class="req">*</span></label>
+        <input id="firstName" formControlName="firstName" autocomplete="off" [class.invalid]="c.firstName.invalid && c.firstName.touched" />
+        <app-field-error [control]="c.firstName" label="First name" patternMessage="Only letters, spaces, hyphens and apostrophes." />
+      </div>
+      <div class="field">
+        <label for="lastName">Last name <span class="req">*</span></label>
+        <input id="lastName" formControlName="lastName" autocomplete="off" [class.invalid]="c.lastName.invalid && c.lastName.touched" />
+        <app-field-error [control]="c.lastName" label="Last name" patternMessage="Only letters, spaces, hyphens and apostrophes." />
+      </div>
+      <div class="field">
+        <label for="email">Work email <span class="req">*</span></label>
+        <input id="email" type="email" formControlName="email" autocomplete="off" [class.invalid]="c.email.invalid && c.email.touched" />
+        <app-field-error [control]="c.email" label="Email" />
+      </div>
+      <div class="field">
+        <label for="phone">Phone <span class="req">*</span></label>
+        <input id="phone" formControlName="phone" placeholder="+1 555 123 4567" [class.invalid]="c.phone.invalid && c.phone.touched" />
+        <app-field-error [control]="c.phone" label="Phone" patternMessage="7–20 digits; +, spaces, () and - allowed." />
+      </div>
+      <div class="field">
+        <label for="dob">Date of birth <span class="req">*</span></label>
+        <input id="dob" type="date" formControlName="dateOfBirth" [class.invalid]="c.dateOfBirth.invalid && c.dateOfBirth.touched" />
+        <app-field-error [control]="c.dateOfBirth" label="Date of birth" />
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Job</legend>
+    <div class="form-grid">
+      <div class="field">
+        <label for="department">Department <span class="req">*</span></label>
+        <select id="department" formControlName="department" [class.invalid]="c.department.invalid && c.department.touched">
+          <option value="" disabled>Select…</option>
+          @for (d of lookups()?.departments ?? []; track d) { <option [value]="d">{{ d }}</option> }
+        </select>
+        <app-field-error [control]="c.department" label="Department" />
+      </div>
+      <div class="field">
+        <label for="position">Position <span class="req">*</span></label>
+        <input id="position" formControlName="position" list="position-options" placeholder="Pick or type a title"
+               [class.invalid]="c.position.invalid && c.position.touched" />
+        <datalist id="position-options">
+          @for (p of positions(); track p) { <option [value]="p"></option> }
+        </datalist>
+        <app-field-error [control]="c.position" label="Position" />
+      </div>
+      <div class="field">
+        <label for="manager">Reporting manager</label>
+        <input id="manager" formControlName="managerName" [class.invalid]="c.managerName.invalid && c.managerName.touched" />
+        <app-field-error [control]="c.managerName" label="Manager name" patternMessage="Only letters, spaces, hyphens and apostrophes." />
+      </div>
+      <div class="field">
+        <label for="location">Location <span class="req">*</span></label>
+        <select id="location" formControlName="location" [class.invalid]="c.location.invalid && c.location.touched">
+          <option value="" disabled>Select…</option>
+          @for (l of lookups()?.locations ?? []; track l) { <option [value]="l">{{ l }}</option> }
+        </select>
+        <app-field-error [control]="c.location" label="Location" />
+      </div>
+      <div class="field">
+        <label for="joinDate">Join date <span class="req">*</span></label>
+        <input id="joinDate" type="date" formControlName="joinDate" [max]="maxJoin" [class.invalid]="c.joinDate.invalid && c.joinDate.touched" />
+        <app-field-error [control]="c.joinDate" label="Join date" />
+      </div>
+      <div class="field">
+        <label for="salary">Annual salary (USD) <span class="req">*</span></label>
+        <input id="salary" type="number" formControlName="salary" min="10000" max="1000000" step="1000" [class.invalid]="c.salary.invalid && c.salary.touched" />
+        <app-field-error [control]="c.salary" label="Salary" />
+      </div>
+      <div class="field">
+        <label for="type">Employment type <span class="req">*</span></label>
+        <select id="type" formControlName="employmentType">
+          @for (t of types; track t) { <option [value]="t">{{ t | label }}</option> }
+        </select>
+        <app-field-error [control]="c.employmentType" label="Employment type" />
+      </div>
+      <div class="field">
+        <label for="status">Status <span class="req">*</span></label>
+        <select id="status" formControlName="status">
+          @for (s of statuses; track s) { <option [value]="s">{{ s | label }}</option> }
+        </select>
+        <app-field-error [control]="c.status" label="Status" />
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Yearly leave quota (days)</legend>
+    <div class="form-grid form-grid--3">
+      <div class="field">
+        <label for="annual">Annual</label>
+        <input id="annual" type="number" formControlName="annualLeaveQuota" min="0" max="40" [class.invalid]="c.annualLeaveQuota.invalid && c.annualLeaveQuota.touched" />
+        <app-field-error [control]="c.annualLeaveQuota" label="Annual quota" />
+      </div>
+      <div class="field">
+        <label for="sick">Sick</label>
+        <input id="sick" type="number" formControlName="sickLeaveQuota" min="0" max="30" [class.invalid]="c.sickLeaveQuota.invalid && c.sickLeaveQuota.touched" />
+        <app-field-error [control]="c.sickLeaveQuota" label="Sick quota" />
+      </div>
+      <div class="field">
+        <label for="casual">Casual</label>
+        <input id="casual" type="number" formControlName="casualLeaveQuota" min="0" max="20" [class.invalid]="c.casualLeaveQuota.invalid && c.casualLeaveQuota.touched" />
+        <app-field-error [control]="c.casualLeaveQuota" label="Casual quota" />
+      </div>
+    </div>
+  </fieldset>
+
+  <div class="form-actions">
+    <button type="button" class="btn btn--ghost" (click)="cancelled.emit()">Cancel</button>
+    <button type="submit" class="btn" [disabled]="saving()">
+      @if (saving()) { <span class="spinner"></span> Saving… } @else { {{ employee() ? 'Save changes' : 'Create employee' }} }
+    </button>
+  </div>
+</form>

@@ -1,0 +1,79 @@
+<div class="page-head">
+  <div>
+    <h1>My attendance</h1>
+    <p class="muted">Your daily check-in history. Late = check-in after 9:30.</p>
+  </div>
+  <div class="btn-group">
+    <button type="button" class="btn btn--ghost btn--sm" (click)="thisMonth()">This month</button>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="range(29)">Last 30 days</button>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="range(89)">Last 90 days</button>
+  </div>
+</div>
+
+<form class="filters card" [formGroup]="filterForm" (ngSubmit)="$event.preventDefault()" novalidate>
+  <div class="field">
+    <label for="m-from">From <span class="req">*</span></label>
+    <input id="m-from" type="date" formControlName="from" [max]="today" [class.invalid]="filterForm.controls.from.invalid" />
+    <app-field-error [control]="filterForm.controls.from" label="From" />
+  </div>
+  <div class="field">
+    <label for="m-to">To <span class="req">*</span></label>
+    <input id="m-to" type="date" formControlName="to" [max]="today" [class.invalid]="filterForm.controls.to.invalid" />
+    <app-field-error [control]="filterForm.controls.to" label="To" />
+  </div>
+  <div class="field">
+    <label for="m-status">Status</label>
+    <select id="m-status" formControlName="status">
+      <option value="">All</option>
+      @for (s of statuses; track s) { <option [value]="s">{{ s | label }}</option> }
+    </select>
+  </div>
+</form>
+
+@if (summary(); as s) {
+  <div class="summary-chips">
+    <button type="button" class="sum-chip tone--green" [class.on]="filterForm.controls.status.value === 'Present'" (click)="toggleStatus('Present')"><b>{{ s.present }}</b> Present</button>
+    <button type="button" class="sum-chip tone--amber" [class.on]="filterForm.controls.status.value === 'Late'" (click)="toggleStatus('Late')"><b>{{ s.late }}</b> Late</button>
+    <button type="button" class="sum-chip tone--blue" [class.on]="filterForm.controls.status.value === 'WorkFromHome'" (click)="toggleStatus('WorkFromHome')"><b>{{ s.workFromHome }}</b> WFH</button>
+    <button type="button" class="sum-chip tone--purple" [class.on]="filterForm.controls.status.value === 'HalfDay'" (click)="toggleStatus('HalfDay')"><b>{{ s.halfDay }}</b> Half day</button>
+    <button type="button" class="sum-chip tone--gray" [class.on]="filterForm.controls.status.value === 'OnLeave'" (click)="toggleStatus('OnLeave')"><b>{{ s.onLeave }}</b> On leave</button>
+    <button type="button" class="sum-chip tone--red" [class.on]="filterForm.controls.status.value === 'Absent'" (click)="toggleStatus('Absent')"><b>{{ s.absent }}</b> Absent</button>
+    <span class="sum-rate">Attendance <b [class]="s.attendanceRate >= 90 ? 'text-green' : s.attendanceRate >= 75 ? 'text-amber' : 'text-red'">{{ s.attendanceRate }}%</b> · avg {{ s.averageHours | number: '1.1-1' }} h/day</span>
+  </div>
+}
+
+<div class="card table-card" [class.is-loading]="list.loading()">
+  @if (list.error(); as e) { <div class="alert alert--error">{{ e }}</div> }
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th appSort="date" [state]="list">Date</th>
+          <th appSort="checkIn" [state]="list">Check-in</th>
+          <th appSort="checkOut" [state]="list">Check-out</th>
+          <th appSort="workHours" [state]="list" class="num">Hours worked</th>
+          <th appSort="status" [state]="list">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of list.items(); track a.id) {
+          <tr [class.row--red]="a.status === 'Absent'" [class.row--amber]="a.status === 'Late'">
+            <td class="cell-strong">{{ a.date | date: 'EEEE, d MMM y' }}</td>
+            <td [class.text-amber]="a.status === 'Late'">{{ a.checkIn ? a.checkIn.slice(0, 5) : '—' }}</td>
+            <td>{{ a.checkOut ? a.checkOut.slice(0, 5) : (a.checkIn ? 'In progress' : '—') }}</td>
+            <td class="num">
+              @if (a.workHours) {
+                <span [class.text-red]="a.workHours < 6" [class.text-green]="a.workHours >= 8">{{ a.workHours | number: '1.1-1' }} h</span>
+              } @else { — }
+            </td>
+            <td><app-badge [value]="a.status" [tone]="a.status === 'OnLeave' ? 'gray' : null" /></td>
+          </tr>
+        } @empty {
+          @if (!list.loading()) { <tr><td colspan="5" class="empty">No records in this range.</td></tr> }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination [page]="list.page()" [pageSize]="list.pageSize()" [total]="list.total()"
+                  (pageChange)="list.page.set($event)" (pageSizeChange)="list.setPageSize($event)" />
+</div>

@@ -1,0 +1,68 @@
+<div class="login-page">
+  <section class="login-hero">
+    <div class="brand brand--light"><span class="brand-mark">P</span> PeopleHub</div>
+    <h1>Your people, attendance and leave in one place.</h1>
+    <p>HR teams manage the workforce; employees check their attendance, leave balance and upcoming time off.</p>
+    <ul class="hero-points">
+      <li>Role-based access for HR and employees</li>
+      <li>Live attendance and leave tracking</li>
+      <li>Secure JWT sign-in with account lockout</li>
+    </ul>
+  </section>
+
+  <section class="login-panel">
+    <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <h2>Sign in</h2>
+      <p class="muted">Choose your portal to continue.</p>
+
+      <div class="segmented" role="tablist" aria-label="Login type">
+        <button type="button" role="tab" [attr.aria-selected]="role() === 'HR'" [class.active]="role() === 'HR'" (click)="switchRole('HR')">
+          HR / Admin
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="role() === 'Employee'" [class.active]="role() === 'Employee'" (click)="switchRole('Employee')">
+          Employee
+        </button>
+      </div>
+
+      @if (reason() === 'expired') {
+        <div class="alert alert--warning">Your session expired or you were signed out. Please sign in again.</div>
+      }
+      @if (error(); as e) {
+        <div class="alert alert--error" role="alert">{{ e }}</div>
+      }
+
+      <div class="field">
+        <label for="loginId">{{ cfg().label }} <span class="req">*</span></label>
+        <input id="loginId" formControlName="loginId" [placeholder]="cfg().placeholder" autocomplete="username"
+               [class.invalid]="form.controls.loginId.invalid && form.controls.loginId.touched" />
+        <app-field-error [control]="form.controls.loginId" [label]="cfg().label" [patternMessage]="cfg().message" />
+      </div>
+
+      <div class="field">
+        <label for="password">Password <span class="req">*</span></label>
+        <div class="input-group">
+          <input id="password" formControlName="password" [type]="showPassword() ? 'text' : 'password'" autocomplete="current-password"
+                 placeholder="Your password" [class.invalid]="form.controls.password.invalid && form.controls.password.touched" />
+          <button type="button" class="input-addon" (click)="showPassword.set(!showPassword())"
+                  [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">{{ showPassword() ? 'Hide' : 'Show' }}</button>
+        </div>
+        <app-field-error [control]="form.controls.password" label="Password" />
+      </div>
+
+      <button type="submit" class="btn btn--block" [disabled]="submitting()">
+        @if (submitting()) { <span class="spinner"></span> Signing in… } @else { Sign in }
+      </button>
+
+      <div class="demo-creds">
+        <span class="muted">Demo accounts (click to fill):</span>
+        @if (role() === 'HR') {
+          <button type="button" class="chip" (click)="fillDemo('admin', 'Admin@123')">admin / Admin@123</button>
+          <button type="button" class="chip" (click)="fillDemo('hr.manager', 'Hr@12345')">hr.manager / Hr@12345</button>
+        } @else {
+          <button type="button" class="chip" (click)="fillDemo('EMP1001', 'Emp@1234')">EMP1001 / Emp@1234</button>
+          <button type="button" class="chip" (click)="fillDemo('EMP1002', 'Emp@1234')">EMP1002 / Emp@1234</button>
+        }
+      </div>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,122 @@
+<div class="page-head">
+  <div>
+    <h1>HR Dashboard</h1>
+    <p class="muted">Workforce overview for {{ today | date: 'EEEE, d MMMM y' }}</p>
+  </div>
+  <button type="button" class="btn btn--ghost btn--sm" (click)="load()">↻ Refresh</button>
+</div>
+
+@if (error(); as e) {
+  <div class="alert alert--error">{{ e }} <button type="button" class="link" (click)="load()">Retry</button></div>
+}
+
+@if (data(); as d) {
+  <section class="kpis">
+    <a class="kpi" routerLink="/hr/employees">
+      <span class="kpi-label">Total employees</span>
+      <span class="kpi-value">{{ d.totalEmployees }}</span>
+      <span class="kpi-foot muted">{{ d.activeEmployees }} active or on probation</span>
+    </a>
+    <a class="kpi kpi--amber" routerLink="/hr/attendance">
+      <span class="kpi-label">On leave today</span>
+      <span class="kpi-value">{{ d.onLeaveToday }}</span>
+      <span class="kpi-foot muted">from today's attendance</span>
+    </a>
+    <a class="kpi kpi--red" routerLink="/hr/leaves" [queryParams]="{ status: 'Pending' }">
+      <span class="kpi-label">Pending leave requests</span>
+      <span class="kpi-value">{{ d.pendingLeaveRequests }}</span>
+      <span class="kpi-foot muted">awaiting your review →</span>
+    </a>
+    <div class="kpi kpi--{{ rateTone() }}">
+      <span class="kpi-label">Attendance rate today</span>
+      <span class="kpi-value">{{ d.todayAttendance.attendanceRate }}%</span>
+      <span class="kpi-foot muted">excludes employees on leave</span>
+    </div>
+    <div class="kpi kpi--blue">
+      <span class="kpi-label">New hires this quarter</span>
+      <span class="kpi-value">{{ d.newHiresThisQuarter }}</span>
+      <span class="kpi-foot muted">joined since quarter start</span>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <article class="card">
+      <header class="card-head"><h2>Today's attendance</h2></header>
+      <div class="stackbar" role="img" aria-label="Today's attendance by status">
+        @for (s of segments(); track s.key) {
+          @if (s.count > 0) {
+            <div class="stackbar-seg tone-bg--{{ s.tone }}" [style.flex-grow]="s.pct" [attr.data-tip]="s.label + ': ' + s.count"></div>
+          }
+        }
+      </div>
+      <ul class="legend">
+        @for (s of segments(); track s.key) {
+          <li><i class="swatch tone-bg--{{ s.tone }}"></i>{{ s.label }} <b>{{ s.count }}</b></li>
+        }
+      </ul>
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Headcount by department</h2><span class="muted">excl. inactive</span></header>
+      <div class="hbars">
+        @for (h of d.headcount; track h.label) {
+          <div class="hbar" [attr.data-tip]="h.label + ': ' + h.count + ' employees'">
+            <span class="hbar-label">{{ h.label }}</span>
+            <span class="hbar-track"><span class="hbar-fill" [style.width.%]="(h.count / maxHeadcount()) * 100"></span></span>
+            <span class="hbar-value">{{ h.count }}</span>
+          </div>
+        }
+      </div>
+      <div class="status-row">
+        @for (s of d.statusBreakdown; track s.label) {
+          <span class="status-pill"><app-badge [value]="s.label" /> <b>{{ s.count }}</b></span>
+        }
+      </div>
+    </article>
+  </section>
+
+  <section class="grid-2">
+    <article class="card">
+      <header class="card-head">
+        <h2>Pending requests</h2>
+        <a routerLink="/hr/leaves" [queryParams]="{ status: 'Pending' }" class="link">Review all →</a>
+      </header>
+      @if (d.recentPendingLeaves.length) {
+        <ul class="list">
+          @for (l of d.recentPendingLeaves; track l.id) {
+            <li class="list-row">
+              <div>
+                <strong>{{ l.employeeName }}</strong><span class="muted">&nbsp;· {{ l.employeeCode }} · {{ l.department }}</span>
+                <div class="muted small">{{ l.startDate | date: 'd MMM' }} – {{ l.endDate | date: 'd MMM y' }} · {{ l.days }} day(s)</div>
+              </div>
+              <app-badge [value]="l.type" />
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">No pending requests. 🎉</p>
+      }
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Upcoming approved leave</h2></header>
+      @if (d.upcomingLeaves.length) {
+        <ul class="list">
+          @for (l of d.upcomingLeaves; track l.id) {
+            <li class="list-row">
+              <div>
+                <strong>{{ l.employeeName }}</strong><span class="muted">&nbsp;· {{ l.department }}</span>
+                <div class="muted small">{{ l.startDate | date: 'EEE d MMM' }} – {{ l.endDate | date: 'EEE d MMM' }} · {{ l.days }} day(s)</div>
+              </div>
+              <app-badge [value]="l.type" />
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">No upcoming leave.</p>
+      }
+    </article>
+  </section>
+} @else if (!error()) {
+  <div class="skeleton-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+}

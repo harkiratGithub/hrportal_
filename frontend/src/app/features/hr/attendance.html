@@ -1,0 +1,92 @@
+<div class="page-head">
+  <div>
+    <h1>Attendance</h1>
+    <p class="muted">Daily check-ins across the company. Weekends are not tracked.</p>
+  </div>
+  <div class="btn-group">
+    <button type="button" class="btn btn--ghost btn--sm" (click)="quickRange(0)">Today</button>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="quickRange(6)">Last 7 days</button>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="quickRange(29)">Last 30 days</button>
+  </div>
+</div>
+
+<form class="filters card" [formGroup]="filterForm" (ngSubmit)="$event.preventDefault()" novalidate>
+  <div class="field">
+    <label for="a-from">From <span class="req">*</span></label>
+    <input id="a-from" type="date" formControlName="from" [max]="today" [class.invalid]="filterForm.controls.from.invalid" />
+    <app-field-error [control]="filterForm.controls.from" label="From" />
+  </div>
+  <div class="field">
+    <label for="a-to">To <span class="req">*</span></label>
+    <input id="a-to" type="date" formControlName="to" [max]="today" [class.invalid]="filterForm.controls.to.invalid" />
+    <app-field-error [control]="filterForm.controls.to" label="To" />
+  </div>
+  <div class="field field--grow">
+    <label for="a-search">Search</label>
+    <input id="a-search" type="search" formControlName="search" placeholder="Employee name or ID" />
+    <app-field-error [control]="filterForm.controls.search" label="Search" />
+  </div>
+  <div class="field">
+    <label for="a-dept">Department</label>
+    <select id="a-dept" formControlName="department">
+      <option value="">All</option>
+      @for (d of lookups()?.departments ?? []; track d) { <option [value]="d">{{ d }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="a-status">Status</label>
+    <select id="a-status" formControlName="status">
+      <option value="">All</option>
+      @for (s of statuses; track s) { <option [value]="s">{{ s | label }}</option> }
+    </select>
+  </div>
+</form>
+
+@if (summary(); as s) {
+  <div class="summary-chips">
+    <button type="button" class="sum-chip tone--green" (click)="showStatus('Present')" [class.on]="filterForm.controls.status.value === 'Present'"><b>{{ s.present }}</b> Present</button>
+    <button type="button" class="sum-chip tone--amber" (click)="showStatus('Late')" [class.on]="filterForm.controls.status.value === 'Late'"><b>{{ s.late }}</b> Late</button>
+    <button type="button" class="sum-chip tone--blue" (click)="showStatus('WorkFromHome')" [class.on]="filterForm.controls.status.value === 'WorkFromHome'"><b>{{ s.workFromHome }}</b> WFH</button>
+    <button type="button" class="sum-chip tone--purple" (click)="showStatus('HalfDay')" [class.on]="filterForm.controls.status.value === 'HalfDay'"><b>{{ s.halfDay }}</b> Half day</button>
+    <button type="button" class="sum-chip tone--gray" (click)="showStatus('OnLeave')" [class.on]="filterForm.controls.status.value === 'OnLeave'"><b>{{ s.onLeave }}</b> On leave</button>
+    <button type="button" class="sum-chip tone--red" (click)="showStatus('Absent')" [class.on]="filterForm.controls.status.value === 'Absent'"><b>{{ s.absent }}</b> Absent</button>
+    <span class="sum-rate">Attendance rate <b>{{ s.attendanceRate }}%</b> · avg {{ s.averageHours | number: '1.1-1' }} h</span>
+  </div>
+}
+
+<div class="card table-card" [class.is-loading]="list.loading()">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th appSort="date" [state]="list">Date</th>
+          <th appSort="employeeCode" [state]="list">ID</th>
+          <th appSort="employeeName" [state]="list">Employee</th>
+          <th appSort="department" [state]="list">Department</th>
+          <th appSort="checkIn" [state]="list">Check-in</th>
+          <th appSort="checkOut" [state]="list">Check-out</th>
+          <th appSort="workHours" [state]="list" class="num">Hours</th>
+          <th appSort="status" [state]="list">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of list.items(); track a.id) {
+          <tr [class.row--red]="a.status === 'Absent'" [class.row--amber]="a.status === 'Late'">
+            <td>{{ a.date | date: 'EEE d MMM' }}</td>
+            <td class="mono">{{ a.employeeCode }}</td>
+            <td class="cell-strong">{{ a.employeeName }}</td>
+            <td>{{ a.department }}</td>
+            <td [class.text-amber]="a.status === 'Late'">{{ a.checkIn ? a.checkIn.slice(0, 5) : '—' }}</td>
+            <td>{{ a.checkOut ? a.checkOut.slice(0, 5) : (a.checkIn ? 'In office' : '—') }}</td>
+            <td class="num">{{ a.workHours ? (a.workHours | number: '1.1-1') : '—' }}</td>
+            <td><app-badge [value]="a.status" [tone]="a.status === 'OnLeave' ? 'gray' : null" /></td>
+          </tr>
+        } @empty {
+          @if (!list.loading()) { <tr><td colspan="8" class="empty">No attendance records for these filters.</td></tr> }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination [page]="list.page()" [pageSize]="list.pageSize()" [total]="list.total()"
+                  (pageChange)="list.page.set($event)" (pageSizeChange)="list.setPageSize($event)" />
+</div>

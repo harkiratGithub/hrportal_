@@ -1,0 +1,139 @@
+@if (error(); as e) {
+  <div class="alert alert--error">{{ e }} <button type="button" class="link" (click)="load()">Retry</button></div>
+}
+
+@if (data(); as d) {
+  <section class="hero card">
+    <div class="hero-main">
+      <div class="avatar avatar--lg">{{ d.profile.firstName[0] }}{{ d.profile.lastName[0] }}</div>
+      <div>
+        <p class="muted">{{ greeting }},</p>
+        <h1>{{ d.profile.fullName }}</h1>
+        <p class="muted">{{ d.profile.position }} · {{ d.profile.department }} · {{ d.profile.location }}</p>
+        <div class="hero-badges">
+          <app-badge [value]="d.profile.status" />
+          <app-badge [value]="d.profile.employmentType" />
+          <span class="chip mono">{{ d.profile.employeeCode }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="today-card tone--{{ d.today ? (d.today.status === 'OnLeave' ? 'gray' : d.today.status === 'Absent' ? 'red' : d.today.status === 'Late' ? 'amber' : 'green') : 'gray' }}">
+      <span class="muted small">Today</span>
+      @if (d.today) {
+        <strong>{{ d.today.status | label }}</strong>
+        @if (d.today.checkIn) { <span>Checked in at {{ d.today.checkIn.slice(0, 5) }}</span> }
+      } @else {
+        <strong>No record yet</strong>
+        <span class="muted small">Weekend or not checked in</span>
+      }
+    </div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi kpi--{{ rateTone() }}">
+      <span class="kpi-label">Attendance this month</span>
+      <span class="kpi-value">{{ d.monthAttendance.attendanceRate }}%</span>
+      <span class="kpi-foot muted">leave days excluded</span>
+    </div>
+    <div class="kpi kpi--blue">
+      <span class="kpi-label">Average hours / day</span>
+      <span class="kpi-value">{{ d.monthAttendance.averageHours | number: '1.1-1' }}</span>
+      <span class="kpi-foot muted">this month</span>
+    </div>
+    <div class="kpi kpi--amber">
+      <span class="kpi-label">Late check-ins</span>
+      <span class="kpi-value">{{ d.monthAttendance.late }}</span>
+      <span class="kpi-foot muted">this month (after 9:30)</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Years of service</span>
+      <span class="kpi-value">{{ d.yearsOfService }}</span>
+      <span class="kpi-foot muted">since {{ d.profile.joinDate | date: 'MMM y' }}</span>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <article class="card">
+      <header class="card-head"><h2>Leave balance ({{ d.profile.joinDate ? 'this year' : '' }})</h2><a routerLink="/employee/leaves" class="link">Apply for leave →</a></header>
+      <div class="balances">
+        @for (b of balances(); track b.type) {
+          <div class="balance">
+            <div class="balance-top">
+              <span><app-badge [value]="b.type" /></span>
+              <span><b class="text-{{ balanceTone(b) }}">{{ b.remaining }}</b><span class="muted">&nbsp;of {{ b.quota }} days left</span></span>
+            </div>
+            <div class="meter" [attr.data-tip]="b.used + ' used, ' + b.pending + ' pending'">
+              <span class="meter-fill tone-bg--{{ balanceTone(b) }}" [style.width.%]="b.quota ? (b.remaining / b.quota) * 100 : 0"></span>
+            </div>
+            <div class="muted small">{{ b.used }} used @if (b.pending) { · <span class="text-amber">{{ b.pending }} pending approval</span> }</div>
+          </div>
+        }
+      </div>
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>This month's attendance</h2><a routerLink="/employee/attendance" class="link">Details →</a></header>
+      <div class="stackbar" role="img" aria-label="Attendance this month by status">
+        @for (s of monthSegments(); track s.label) {
+          @if (s.count > 0) { <div class="stackbar-seg tone-bg--{{ s.tone }}" [style.flex-grow]="s.count" [attr.data-tip]="s.label + ': ' + s.count + ' day(s)'"></div> }
+        }
+      </div>
+      <ul class="legend">
+        @for (s of monthSegments(); track s.label) {
+          <li><i class="swatch tone-bg--{{ s.tone }}"></i>{{ s.label }} <b>{{ s.count }}</b></li>
+        }
+      </ul>
+      <h3 class="subhead">Last 7 working days</h3>
+      <ul class="day-strip">
+        @for (a of d.recentAttendance; track a.id) {
+          <li [attr.data-tip]="(a.status | label) + (a.checkIn ? ' · in ' + a.checkIn.slice(0, 5) : '')">
+            <span class="muted small">{{ a.date | date: 'EEE' }}</span>
+            <span class="day-dot tone-bg--{{ a.status === 'OnLeave' ? 'gray' : a.status === 'Present' ? 'green' : a.status === 'Late' ? 'amber' : a.status === 'Absent' ? 'red' : a.status === 'HalfDay' ? 'purple' : 'blue' }}"></span>
+            <span class="small">{{ a.date | date: 'd' }}</span>
+          </li>
+        }
+      </ul>
+    </article>
+  </section>
+
+  <section class="grid-2">
+    <article class="card">
+      <header class="card-head"><h2>Upcoming leave</h2><a routerLink="/employee/leaves" class="link">All leave →</a></header>
+      @if (d.upcomingLeaves.length) {
+        <ul class="list">
+          @for (l of d.upcomingLeaves; track l.id) {
+            <li class="list-row">
+              <div>
+                <strong>{{ l.startDate | date: 'EEE d MMM' }} – {{ l.endDate | date: 'EEE d MMM y' }}</strong>
+                <div class="muted small">{{ l.days }} working day(s) · {{ l.reason }}</div>
+              </div>
+              <div class="list-right">
+                <span class="countdown">{{ countdown(l) }}</span>
+                <app-badge [value]="l.type" />
+                <app-badge [value]="l.status" />
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">No upcoming leave. <a routerLink="/employee/leaves" class="link">Plan some time off</a></p>
+      }
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Job details</h2><a routerLink="/employee/account" class="link">Profile →</a></header>
+      <dl class="kv kv--2">
+        <dt>Position</dt><dd>{{ d.profile.position }}</dd>
+        <dt>Department</dt><dd>{{ d.profile.department }}</dd>
+        <dt>Manager</dt><dd>{{ d.profile.managerName ?? '—' }}</dd>
+        <dt>Employment</dt><dd>{{ d.profile.employmentType | label }}</dd>
+        <dt>Joined</dt><dd>{{ d.profile.joinDate | date: 'd MMMM y' }}</dd>
+        <dt>Work email</dt><dd>{{ d.profile.email }}</dd>
+        <dt>Phone</dt><dd>{{ d.profile.phone }}</dd>
+        <dt>Location</dt><dd>{{ d.profile.location }}</dd>
+      </dl>
+    </article>
+  </section>
+} @else if (!error()) {
+  <div class="skeleton-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+}

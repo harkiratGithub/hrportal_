@@ -1,0 +1,114 @@
+<div class="page-head">
+  <div>
+    <h1>Employees</h1>
+    <p class="muted">{{ list.total() }} employee(s) match your filters</p>
+  </div>
+  <button type="button" class="btn" (click)="editing.set('new')">+ Add employee</button>
+</div>
+
+<form class="filters card" [formGroup]="filterForm" (ngSubmit)="$event.preventDefault()" novalidate>
+  <div class="field field--grow">
+    <label for="f-search">Search</label>
+    <input id="f-search" formControlName="search" type="search" placeholder="Name, ID, email or position" />
+    <app-field-error [control]="filterForm.controls.search" label="Search" />
+  </div>
+  <div class="field">
+    <label for="f-dept">Department</label>
+    <select id="f-dept" formControlName="department">
+      <option value="">All</option>
+      @for (d of lookups()?.departments ?? []; track d) { <option [value]="d">{{ d }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-status">Status</label>
+    <select id="f-status" formControlName="status">
+      <option value="">All</option>
+      @for (s of statuses; track s) { <option [value]="s">{{ s | label }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-type">Type</label>
+    <select id="f-type" formControlName="employmentType">
+      <option value="">All</option>
+      @for (t of types; track t) { <option [value]="t">{{ t | label }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-loc">Location</label>
+    <select id="f-loc" formControlName="location">
+      <option value="">All</option>
+      @for (l of lookups()?.locations ?? []; track l) { <option [value]="l">{{ l }}</option> }
+    </select>
+  </div>
+  <button type="button" class="btn btn--ghost btn--sm filters-clear" (click)="clearFilters()" [disabled]="!activeFilterCount">
+    Clear{{ activeFilterCount ? ' (' + activeFilterCount + ')' : '' }}
+  </button>
+</form>
+
+<div class="card table-card" [class.is-loading]="list.loading()">
+  @if (list.error(); as e) { <div class="alert alert--error">{{ e }} <button type="button" class="link" (click)="list.reload()">Retry</button></div> }
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th appSort="employeeCode" [state]="list">ID</th>
+          <th appSort="name" [state]="list">Name</th>
+          <th appSort="department" [state]="list">Department</th>
+          <th appSort="position" [state]="list">Position</th>
+          <th appSort="location" [state]="list">Location</th>
+          <th appSort="employmentType" [state]="list">Type</th>
+          <th appSort="joinDate" [state]="list">Joined</th>
+          <th appSort="salary" [state]="list" class="num">Salary</th>
+          <th appSort="status" [state]="list">Status</th>
+          <th class="actions-col"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of list.items(); track e.id) {
+          <tr [class.row--muted]="e.status === 'Inactive'" [class.row--amber]="e.status === 'OnLeave'">
+            <td class="mono">{{ e.employeeCode }}</td>
+            <td>
+              <div class="cell-strong">{{ e.fullName }}</div>
+              <div class="muted small">{{ e.email }}</div>
+            </td>
+            <td>{{ e.department }}</td>
+            <td>{{ e.position }}</td>
+            <td>{{ e.location }}</td>
+            <td><app-badge [value]="e.employmentType" /></td>
+            <td>{{ e.joinDate | date: 'd MMM y' }}</td>
+            <td class="num">{{ e.salary | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+            <td><app-badge [value]="e.status" /></td>
+            <td class="actions-col">
+              <button type="button" class="btn btn--ghost btn--xs" (click)="editing.set(e)">Edit</button>
+              @if (e.status !== 'Inactive') {
+                <button type="button" class="btn btn--ghost btn--xs btn--danger-text" (click)="deactivate(e)">Deactivate</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          @if (!list.loading()) { <tr><td colspan="10" class="empty">No employees match these filters.</td></tr> }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination [page]="list.page()" [pageSize]="list.pageSize()" [total]="list.total()"
+                  (pageChange)="list.page.set($event)" (pageSizeChange)="list.setPageSize($event)" />
+</div>
+
+@if (editing(); as ed) {
+  <app-modal [title]="ed === 'new' ? 'Add employee' : 'Edit ' + ed.fullName" [wide]="true" (closed)="editing.set(null)">
+    <app-employee-form [employee]="ed === 'new' ? null : ed" (saved)="onSaved($event)" (cancelled)="editing.set(null)" />
+  </app-modal>
+}
+
+@if (credentials(); as c) {
+  <app-modal title="Employee created" (closed)="credentials.set(null)">
+    <p><b>{{ c.name }}</b> can now sign in to the employee portal with:</p>
+    <dl class="kv">
+      <dt>Employee ID</dt><dd class="mono">{{ c.loginId }}</dd>
+      <dt>Temporary password</dt><dd class="mono">{{ c.password }}</dd>
+    </dl>
+    <p class="muted small">Share it securely and ask them to change it from <i>My Profile</i> after first sign-in. It is not shown again.</p>
+    <div class="form-actions"><button type="button" class="btn" (click)="credentials.set(null)">Done</button></div>
+  </app-modal>
+}

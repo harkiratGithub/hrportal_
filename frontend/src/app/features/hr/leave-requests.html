@@ -1,0 +1,133 @@
+<div class="page-head">
+  <div>
+    <h1>Leave requests</h1>
+    <p class="muted">Review, approve or reject time-off requests. {{ list.total() }} result(s).</p>
+  </div>
+</div>
+
+<form class="filters card" [formGroup]="filterForm" (ngSubmit)="$event.preventDefault()" novalidate>
+  <div class="field field--grow">
+    <label for="l-search">Search</label>
+    <input id="l-search" type="search" formControlName="search" placeholder="Employee, ID or reason" />
+    <app-field-error [control]="filterForm.controls.search" label="Search" />
+  </div>
+  <div class="field">
+    <label for="l-status">Status</label>
+    <select id="l-status" formControlName="status">
+      <option value="">All</option>
+      @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="l-type">Type</label>
+    <select id="l-type" formControlName="type">
+      <option value="">All</option>
+      @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="l-dept">Department</label>
+    <select id="l-dept" formControlName="department">
+      <option value="">All</option>
+      @for (d of lookups()?.departments ?? []; track d) { <option [value]="d">{{ d }}</option> }
+    </select>
+  </div>
+  <div class="field">
+    <label for="l-from">From</label>
+    <input id="l-from" type="date" formControlName="from" />
+  </div>
+  <div class="field">
+    <label for="l-to">To</label>
+    <input id="l-to" type="date" formControlName="to" [class.invalid]="filterForm.controls.to.invalid" />
+    <app-field-error [control]="filterForm.controls.to" label="To" />
+  </div>
+  <button type="button" class="btn btn--ghost btn--sm filters-clear" (click)="clearFilters()">Clear</button>
+</form>
+
+<div class="card table-card" [class.is-loading]="list.loading()">
+  @if (list.error(); as e) { <div class="alert alert--error">{{ e }}</div> }
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th appSort="employeeName" [state]="list">Employee</th>
+          <th appSort="department" [state]="list">Department</th>
+          <th appSort="type" [state]="list">Type</th>
+          <th appSort="startDate" [state]="list">From</th>
+          <th appSort="endDate" [state]="list">To</th>
+          <th appSort="days" [state]="list" class="num">Days</th>
+          <th>Reason</th>
+          <th appSort="appliedOn" [state]="list">Applied</th>
+          <th appSort="status" [state]="list">Status</th>
+          <th class="actions-col"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of list.items(); track l.id) {
+          <tr class="row-status row-status--{{ l.status }}">
+            <td>
+              <div class="cell-strong">{{ l.employeeName }}</div>
+              <div class="muted small mono">{{ l.employeeCode }}</div>
+            </td>
+            <td>{{ l.department }}</td>
+            <td><app-badge [value]="l.type" /></td>
+            <td>{{ l.startDate | date: 'd MMM y' }}</td>
+            <td>{{ l.endDate | date: 'd MMM y' }}</td>
+            <td class="num">{{ l.days }}</td>
+            <td class="reason" [title]="l.reason">
+              {{ l.reason }}
+              @if (l.reviewComment) { <div class="muted small">“{{ l.reviewComment }}” — {{ l.reviewedBy }}</div> }
+            </td>
+            <td>{{ l.appliedOnUtc | date: 'd MMM' }}</td>
+            <td><app-badge [value]="l.status" /></td>
+            <td class="actions-col">
+              @if (l.status === 'Pending') {
+                <button type="button" class="btn btn--xs btn--success" (click)="openReview(l, 'Approved')">Approve</button>
+                <button type="button" class="btn btn--xs btn--danger" (click)="openReview(l, 'Rejected')">Reject</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          @if (!list.loading()) { <tr><td colspan="10" class="empty">No leave requests match these filters.</td></tr> }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination [page]="list.page()" [pageSize]="list.pageSize()" [total]="list.total()"
+                  (pageChange)="list.page.set($event)" (pageSizeChange)="list.setPageSize($event)" />
+</div>
+
+@if (reviewing(); as l) {
+  <app-modal title="Review leave request" (closed)="reviewing.set(null)">
+    <dl class="kv">
+      <dt>Employee</dt><dd>{{ l.employeeName }} ({{ l.employeeCode }})</dd>
+      <dt>Leave</dt><dd><app-badge [value]="l.type" /> {{ l.startDate | date: 'd MMM' }} – {{ l.endDate | date: 'd MMM y' }} · {{ l.days }} day(s)</dd>
+      <dt>Reason</dt><dd>{{ l.reason }}</dd>
+    </dl>
+    <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" novalidate>
+      @if (reviewError(); as e) { <div class="alert alert--error">{{ e }}</div> }
+      <div class="field">
+        <span class="label">Decision <span class="req">*</span></span>
+        <div class="radio-row">
+          <label class="radio radio--green"><input type="radio" formControlName="decision" value="Approved" /> Approve</label>
+          <label class="radio radio--red"><input type="radio" formControlName="decision" value="Rejected" /> Reject</label>
+        </div>
+        <app-field-error [control]="reviewForm.controls.decision" label="Decision" />
+      </div>
+      <div class="field">
+        <label for="comment">Comment @if (reviewForm.controls.decision.value === 'Rejected') { <span class="req">* required when rejecting</span> }</label>
+        <textarea id="comment" rows="3" formControlName="comment" placeholder="Optional note to the employee"
+                  [class.invalid]="reviewForm.controls.comment.invalid && reviewForm.controls.comment.touched"></textarea>
+        <div class="field-hint">{{ reviewForm.controls.comment.value.length }}/300</div>
+        <app-field-error [control]="reviewForm.controls.comment" label="Comment" />
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn--ghost" (click)="reviewing.set(null)">Cancel</button>
+        <button type="submit" class="btn" [class.btn--danger]="reviewForm.controls.decision.value === 'Rejected'"
+                [class.btn--success]="reviewForm.controls.decision.value === 'Approved'" [disabled]="saving()">
+          @if (saving()) { <span class="spinner"></span> } Confirm {{ reviewForm.controls.decision.value === 'Rejected' ? 'rejection' : 'approval' }}
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}

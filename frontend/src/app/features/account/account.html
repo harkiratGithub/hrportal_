@@ -1,0 +1,70 @@
+<div class="page-head">
+  <div>
+    <h1>{{ auth.role() === 'HR' ? 'Account' : 'My profile' }}</h1>
+    <p class="muted">Signed in as {{ auth.user()?.displayName }} ({{ auth.user()?.loginId }})</p>
+  </div>
+</div>
+
+<section class="grid-2">
+  <article class="card">
+    <header class="card-head"><h2>Profile</h2></header>
+    @if (profile(); as p) {
+      <dl class="kv kv--2">
+        <dt>Employee ID</dt><dd class="mono">{{ p.employeeCode }}</dd>
+        <dt>Name</dt><dd>{{ p.fullName }}</dd>
+        <dt>Position</dt><dd>{{ p.position }}</dd>
+        <dt>Department</dt><dd>{{ p.department }}</dd>
+        <dt>Manager</dt><dd>{{ p.managerName ?? '—' }}</dd>
+        <dt>Status</dt><dd><app-badge [value]="p.status" /></dd>
+        <dt>Employment</dt><dd>{{ p.employmentType | label }}</dd>
+        <dt>Joined</dt><dd>{{ p.joinDate | date: 'd MMMM y' }}</dd>
+        <dt>Date of birth</dt><dd>{{ p.dateOfBirth | date: 'd MMMM y' }}</dd>
+        <dt>Email</dt><dd>{{ p.email }}</dd>
+        <dt>Phone</dt><dd>{{ p.phone }}</dd>
+        <dt>Location</dt><dd>{{ p.location }}</dd>
+        <dt>Leave quota</dt><dd>{{ p.annualLeaveQuota }} annual · {{ p.sickLeaveQuota }} sick · {{ p.casualLeaveQuota }} casual</dd>
+      </dl>
+      <p class="muted small">Need to update these details? Contact HR.</p>
+    } @else if (auth.role() === 'HR') {
+      <dl class="kv kv--2">
+        <dt>Username</dt><dd class="mono">{{ auth.user()?.loginId }}</dd>
+        <dt>Display name</dt><dd>{{ auth.user()?.displayName }}</dd>
+        <dt>Role</dt><dd><span class="badge badge--teal"><i class="dot"></i>HR Administrator</span></dd>
+      </dl>
+    } @else {
+      <div class="skeleton"></div>
+    }
+  </article>
+
+  <article class="card">
+    <header class="card-head"><h2>Change password</h2></header>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (error(); as e) { <div class="alert alert--error" role="alert">{{ e }}</div> }
+      <div class="field">
+        <label for="current">Current password <span class="req">*</span></label>
+        <input id="current" [type]="show() ? 'text' : 'password'" formControlName="currentPassword" autocomplete="current-password"
+               [class.invalid]="c.currentPassword.invalid && c.currentPassword.touched" />
+        <app-field-error [control]="c.currentPassword" label="Current password" />
+      </div>
+      <div class="field">
+        <label for="new">New password <span class="req">*</span></label>
+        <input id="new" [type]="show() ? 'text' : 'password'" formControlName="newPassword" autocomplete="new-password"
+               [class.invalid]="c.newPassword.invalid && c.newPassword.touched" />
+        <div class="field-hint">8–64 characters with upper- and lowercase letters, a digit and a symbol.</div>
+        <app-field-error [control]="c.newPassword" label="New password" />
+      </div>
+      <div class="field">
+        <label for="confirm">Confirm new password <span class="req">*</span></label>
+        <input id="confirm" [type]="show() ? 'text' : 'password'" formControlName="confirmPassword" autocomplete="new-password"
+               [class.invalid]="c.confirmPassword.invalid && c.confirmPassword.touched" />
+        <app-field-error [control]="c.confirmPassword" label="Confirmation" />
+      </div>
+      <label class="checkbox"><input type="checkbox" [checked]="show()" (change)="show.set(!show())" /> Show passwords</label>
+      <div class="form-actions">
+        <button type="submit" class="btn" [disabled]="saving()">
+          @if (saving()) { <span class="spinner"></span> Saving… } @else { Update password }
+        </button>
+      </div>
+    </form>
+  </article>
+</section>
